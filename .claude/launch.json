@@ -1,0 +1,1 @@
+{ "version": "0.0.1", "configurations": [ { "name": "votacion", "runtimeExecutable": "node", "runtimeArgs": ["tests/servidor.mjs"], "port": 4173 } ] }

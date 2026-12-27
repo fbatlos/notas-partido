@@ -1,0 +1,47 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Pruebas SQL</title><pre id="s">Ejecutando…</pre>
+<script type="module">
+import { crearDb, rpc, ADMIN } from './supabase-falso.js';
+const s = document.getElementById('s'); s.textContent = '';
+const id = (n) => `11111111-1111-4111-8111-${String(n).padStart(12, '0')}`;
+let fallos = 0;
+const ok = (n, c) => { if (!c) fallos++; s.textContent += `${c ? 'OK   ' : 'FALLO'} ${n}\n`; };
+const falla = async (n, p, texto) => { try { await p; ok(n, false); } catch (e) { ok(n, e.message.includes(texto)); } };
+try {
+  const db = await crearDb();
+  const votar = (n, notas) => rpc(db, 'votar', { p_votante: id(n), p_notas: notas });
+  const estado = (n) => rpc(db, 'estado', { p_votante: id(n) });
+  const conf = (a) => rpc(db, 'admin_config', a, ADMIN);
+  let e = await estado(1);
+  ok('22 jugadores, 11 por equipo', e.jugadores.length === 22 && e.jugadores.filter((j) => j.equipo === 'A').length === 11);
+  ok('sin votar no hay medias ni MVP', e.medias === null && e.mvp === null);
+  ok('MVP sin votos es lista vacía', (await rpc(db, 'admin_estado', {}, ADMIN)).mvp.length === 0);
+  for (const [n, v] of [['0', 0], ['11', 11], ['7.5', 7.5], ['texto', '7'], ['nulo', null]]) await falla(`nota inválida ${n}`, votar(1, { 1: 8, 2: v }), 'no válida');
+  await falla('jugador inexistente', votar(1, { 99: 5 }), 'no válida');
+  await falla('sin notas', votar(1, {}), 'al menos');
+  ok('los rechazos no guardan nada', (await estado(1)).votantes === 0);
+  await votar(1, { 1: 7, 2: 10 }); await votar(2, { 1: 8 }); e = await votar(3, { 1: 8 });
+  ok('media 7,67 con dos decimales', e.medias[1].media === 7.67 && e.medias[1].votos === 3);
+  ok('quien no ha votado sigue sin ver medias', (await estado(9)).medias === null);
+  e = await votar(1, { 1: 5 });
+  ok('repetir voto corrige, no suma', e.votantes === 3 && e.medias[1].media === 7 && !e.medias[2]);
+  ok('MVP oculto tras votar', e.mvp === null && e.mvp_visible === false);
+  await votar(1, { 1: 9, 5: 9 }); await votar(2, { 1: 9, 5: 9 }); await votar(3, { 1: 9 });
+  await conf({ p_mvp: true });
+  e = await estado(9);
+  ok('MVP visible para todos; empate por más votos', e.mvp.length === 1 && e.mvp[0].id === 1 && e.medias === null);
+  await votar(3, { 1: 9, 5: 9 });
+  ok('empate total: compartido', (await estado(9)).mvp.length === 2);
+  e = await conf({ p_abierta: false });
+  ok('cerrar no cambia el MVP', !e.abierta && e.mvp_visible);
+  await falla('votar cerrada', votar(4, { 1: 1 }), 'cerrada');
+  ok('cerrada: todos ven medias', (await estado(9)).medias !== null);
+  await falla('anónimo sin panel', rpc(db, 'admin_estado'), 'permission denied');
+  await falla('anónimo no activa MVP', rpc(db, 'admin_config', { p_mvp: false }), 'permission denied');
+  await falla('usuario no admin sin panel', rpc(db, 'admin_estado', {}, id(7)), 'no administra');
+  await falla('usuario no admin no cambia nada', rpc(db, 'admin_config', { p_mvp: false }, id(7)), 'no administra');
+  await falla('tablas inaccesibles', db.transaction(async (t) => { await t.exec('set local role anon'); await t.query('select * from votacion.votos'); }), 'permission denied');
+  await db.exec(await (await fetch('/supabase/esquema.sql')).text());
+  ok('reejecutar el esquema conserva votos', (await estado(1)).votantes === 3);
+} catch (e) { fallos++; s.textContent += 'ERROR ' + e.message + '\n'; }
+s.textContent += fallos ? `\n${fallos} FALLOS` : '\nTODO CORRECTO';
+</script></html>
