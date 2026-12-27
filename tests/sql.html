@@ -19,7 +19,17 @@ try {
   await falla('jugador inexistente', votar(1, { 99: 5 }), 'no válida');
   await falla('sin notas', votar(1, {}), 'al menos');
   ok('los rechazos no guardan nada', (await estado(1)).votantes === 0);
-  await votar(1, { 1: 7, 2: 10 }); await votar(2, { 1: 8 }); e = await votar(3, { 1: 8 });
+  e = await votar(1, { 1: 7, 2: 10 });
+  ok('medias ocultas de inicio, aun habiendo votado', e.ha_votado && e.medias === null && e.medias_visibles === false && e.mis_notas[1] === 7);
+  e = await conf({ p_mvp: true });
+  ok('el admin sí las ve ocultas', e.medias[1].media === 7 && e.medias_visibles === false);
+  e = await estado(1);
+  ok('MVP con medias ocultas: sin media', e.mvp[0].id === 2 && !('media' in e.mvp[0]));
+  await conf({ p_mvp: false, p_abierta: false });
+  ok('cerrada y ocultas: sin medias', (await estado(1)).medias === null);
+  e = await conf({ p_abierta: true, p_medias: true });
+  ok('mostrar medias no toca lo demás', e.medias_visibles && e.abierta && !e.mvp_visible);
+  await votar(2, { 1: 8 }); e = await votar(3, { 1: 8 });
   ok('media 7,67 con dos decimales', e.medias[1].media === 7.67 && e.medias[1].votos === 3);
   ok('quien no ha votado sigue sin ver medias', (await estado(9)).medias === null);
   e = await votar(1, { 1: 5 });
@@ -41,7 +51,8 @@ try {
   await falla('usuario no admin no cambia nada', rpc(db, 'admin_config', { p_mvp: false }, id(7)), 'no administra');
   await falla('tablas inaccesibles', db.transaction(async (t) => { await t.exec('set local role anon'); await t.query('select * from votacion.votos'); }), 'permission denied');
   await db.exec(await (await fetch('/supabase/esquema.sql')).text());
-  ok('reejecutar el esquema conserva votos', (await estado(1)).votantes === 3);
+  e = await estado(1);
+  ok('reejecutar el esquema conserva votos y ajustes', e.votantes === 3 && e.medias_visibles);
 } catch (e) { fallos++; s.textContent += 'ERROR ' + e.message + '\n'; }
 s.textContent += fallos ? `\n${fallos} FALLOS` : '\nTODO CORRECTO';
 </script></html>

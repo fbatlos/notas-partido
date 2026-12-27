@@ -5,7 +5,7 @@
 ## Reglas
 - Nota entera del 1 al 10 por jugador. Se puede dejar a alguien sin nota; hace falta al menos una.
 - Sin registro. Un voto por dispositivo (identificador aleatorio en el navegador), corregible mientras la votación esté abierta.
-- Las medias, con dos decimales, solo se ven después de enviar el voto. Lo impone la base de datos, no solo la pantalla.
+- Las medias, con dos decimales, solo se ven después de enviar el voto y si el administrador las ha activado; mientras, sale «?» (cambio del 2026-12-27). Lo impone la base de datos, no solo la pantalla.
 - El MVP solo aparece cuando el administrador lo activa; entonces lo ve todo el mundo. También puede ocultarlo.
 - MVP: media más alta; a igualdad, más votos; si persiste, compartido. Se compara la media exacta, no la redondeada.
 - Panel privado con correo y contraseña: medias en directo, abrir/cerrar votación, mostrar/ocultar MVP.

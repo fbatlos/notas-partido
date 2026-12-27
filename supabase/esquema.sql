@@ -28,6 +28,7 @@ create table if not exists votacion.config (
   abierta boolean not null default true,
   mvp_visible boolean not null default false
 );
+alter table votacion.config add column if not exists medias_visibles boolean not null default false;
 create table if not exists votacion.admins (
   id uuid primary key references auth.users on delete cascade
 );
@@ -93,7 +94,8 @@ language sql stable security definer set search_path = '' as $$
   select jsonb_agg(to_jsonb(j) order by j.id) from votacion.jugadores j;
 $$;
 
--- Las medias solo salen si ese dispositivo ya ha votado o si la votación está cerrada.
+-- Las medias solo salen si el administrador las muestra y, además, ese dispositivo ya ha votado o la votación está cerrada.
+-- Con las medias ocultas, el MVP sale sin su media.
 create or replace function public.estado(p_votante uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -105,12 +107,16 @@ begin
   return jsonb_build_object(
     'abierta', c.abierta,
     'mvp_visible', c.mvp_visible,
+    'medias_visibles', c.medias_visibles,
     'ha_votado', ha_votado,
     'votantes', (select count(*) from votacion.votantes),
     'jugadores', votacion.jugadores_json(),
     'mis_notas', (select coalesce(jsonb_object_agg(jugador, nota), '{}') from votacion.votos where votante = p_votante),
-    'medias', case when ha_votado or not c.abierta then votacion.medias() end,
-    'mvp', case when c.mvp_visible then votacion.mvp() end
+    'medias', case when c.medias_visibles and (ha_votado or not c.abierta) then votacion.medias() end,
+    'mvp', case when c.mvp_visible then
+      case when c.medias_visibles then votacion.mvp()
+      else (select coalesce(jsonb_agg(g - 'media'), '[]') from jsonb_array_elements(votacion.mvp()) g) end
+    end
   );
 end $$;
 
@@ -151,6 +157,7 @@ begin
   return (select jsonb_build_object(
     'abierta', c.abierta,
     'mvp_visible', c.mvp_visible,
+    'medias_visibles', c.medias_visibles,
     'votantes', (select count(*) from votacion.votantes),
     'jugadores', votacion.jugadores_json(),
     'medias', votacion.medias(),
@@ -159,21 +166,23 @@ begin
 end $$;
 
 -- Un parámetro nulo deja ese ajuste como está.
-create or replace function public.admin_config(p_abierta boolean default null, p_mvp boolean default null) returns jsonb
+drop function if exists public.admin_config(boolean, boolean);
+create or replace function public.admin_config(p_abierta boolean default null, p_mvp boolean default null, p_medias boolean default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   if not votacion.es_admin() then
     raise exception 'Esta cuenta no administra la votación.' using errcode = '42501';
   end if;
-  update votacion.config set abierta = coalesce(p_abierta, abierta), mvp_visible = coalesce(p_mvp, mvp_visible) where id;
+  update votacion.config set abierta = coalesce(p_abierta, abierta), mvp_visible = coalesce(p_mvp, mvp_visible),
+    medias_visibles = coalesce(p_medias, medias_visibles) where id;
   return public.admin_estado();
 end $$;
 
 revoke execute on all functions in schema votacion from public;
 revoke execute on function public.estado(uuid), public.votar(uuid, jsonb),
-  public.admin_estado(), public.admin_config(boolean, boolean) from public, anon, authenticated;
+  public.admin_estado(), public.admin_config(boolean, boolean, boolean) from public, anon, authenticated;
 grant execute on function public.estado(uuid), public.votar(uuid, jsonb) to anon, authenticated;
-grant execute on function public.admin_estado(), public.admin_config(boolean, boolean) to authenticated;
+grant execute on function public.admin_estado(), public.admin_config(boolean, boolean, boolean) to authenticated;
 
 -- Hace administrador al único usuario del proyecto. Con cero o varios no toca nada.
 insert into votacion.admins (id)

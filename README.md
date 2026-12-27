@@ -1,6 +1,6 @@
 # Notas del partido
 
-Web para puntuar del 1 al 10 a los jugadores de un partido. Quien vota ve las medias; el MVP aparece cuando lo activa el administrador.
+Web para puntuar del 1 al 10 a los jugadores de un partido. Las medias y el MVP aparecen cuando los activa el administrador; hasta entonces, quien vota ve «?».
 
 - Votación: `index.html`
 - Panel del administrador: `admin.html`

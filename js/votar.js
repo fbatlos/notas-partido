@@ -1,5 +1,5 @@
 import { configurada, rpc } from './api.js';
-import { EQUIPOS, el, decimales, plural, etiqueta, tono, clasificacion, tarjetaMvp } from './comun.js';
+import { EQUIPOS, el, decimales, plural, etiqueta, tono, clasificacion, tarjetaMvp } from './comun.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const leer = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -35,7 +35,7 @@ function pintarCampo() {
     const nota = v ? notas[j.id] : datos.medias?.[j.id]?.media;
     const b = el(v ? 'button' : 'div', 'jugador',
       el('span', `dorsal eq${j.equipo}`, String(j.dorsal)),
-      nota ? etiqueta(nota, v ? String(nota) : decimales(nota)) : el('span', 'nota vacia', v ? '+' : '–'),
+      nota ? etiqueta(nota, v ? String(nota) : decimales(nota)) : el('span', 'nota vacia', v ? '+' : datos.medias ? '–' : '?'),
       j.capitan ? el('span', 'capitan', 'C') : null,
       el('span', 'nombre', j.nombre));
     const [vx, vy, hx, hy] = posicion(j);
@@ -59,8 +59,10 @@ function pintar() {
   $('estado').classList.toggle('cerrada', !datos.abierta);
   $('participacion').textContent = plural(datos.votantes, 'persona ha votado', 'personas han votado');
   $('ayuda').textContent = v
-    ? 'Toca a un jugador y ponle nota del 1 al 10. Verás las medias al enviar tus votos.'
-    : 'Notas medias de todos los votos.';
+    ? 'Toca a un jugador y ponle nota del 1 al 10.' + (datos.medias_visibles ? ' Verás las medias al enviar tus votos.' : '')
+    : datos.medias ? 'Notas medias de todos los votos.'
+    : datos.ha_votado ? '¡Voto guardado! Las medias se mostrarán más adelante.'
+    : 'Las medias se mostrarán más adelante.';
   $('mvp').replaceChildren(...(datos.mvp?.length ? [tarjetaMvp(datos.jugadores, datos.mvp)] : []));
   pintarCampo();
 
@@ -70,8 +72,9 @@ function pintar() {
   $('enviar').disabled = !total || enviando;
   $('enviar').textContent = enviando ? 'Enviando…' : 'Enviar votos';
 
-  $('resultados').hidden = v || !datos.medias;
-  if (!v && datos.medias) $('lista').replaceChildren(clasificacion(datos.jugadores, datos.medias, datos.mis_notas));
+  $('resultados').hidden = v;
+  $('resultados').querySelector('h2').textContent = datos.medias || !datos.ha_votado ? 'Medias' : 'Tus notas';
+  if (!v) $('lista').replaceChildren(clasificacion(datos.jugadores, datos.medias, datos.mis_notas));
   $('cambiar').hidden = !datos.abierta;
 }
 

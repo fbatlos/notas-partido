@@ -1,5 +1,5 @@
 import { configurada, entrar, rpc } from './api.js';
-import { plural, clasificacion, tarjetaMvp } from './comun.js';
+import { plural, clasificacion, tarjetaMvp } from './comun.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 let token = sessionStorage.getItem('sesion');
@@ -21,6 +21,8 @@ function pintar(d) {
   $('panel').hidden = false;
   $('abierta').checked = d.abierta;
   $('ver-mvp').checked = d.mvp_visible;
+  $('ver-medias').checked = d.medias_visibles;
+  $('medias-nota').textContent = d.medias_visibles ? 'Las ve quien ya ha votado.' : 'Ocultas: la gente ve «?». Tú las ves aquí abajo.';
   $('ver-mvp').disabled = !d.mvp.length && !d.mvp_visible;
   $('participacion').textContent = plural(d.votantes, 'persona ha votado', 'personas han votado');
   $('mvp-nota').textContent = !d.mvp.length ? 'Podrás activarlo cuando haya votos.'
@@ -59,7 +61,7 @@ $('acceso').onsubmit = async (ev) => {
   $('entrar').disabled = false;
 };
 
-for (const [id, campo] of [['abierta', 'p_abierta'], ['ver-mvp', 'p_mvp']]) {
+for (const [id, campo] of [['abierta', 'p_abierta'], ['ver-mvp', 'p_mvp'], ['ver-medias', 'p_medias']]) {
   $(id).onchange = async (ev) => {
     const quiero = ev.target.checked;
     ev.target.checked = !quiero; // solo cambia cuando el servidor lo confirma
